@@ -7,8 +7,9 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node auction.test.js",
     "dev": "nodemon server.js",
+    "dev:local": "nodemon server.js --local-db",
     "start": "node server.js"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.8.1",
     "multer": "^2.2.0",
+    "nodemailer": "^11.4.1",
     "razorpay": "^2.9.8",
     "socket.io": "^4.8.3"
   },

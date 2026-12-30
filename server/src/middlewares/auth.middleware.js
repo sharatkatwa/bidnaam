@@ -32,7 +32,7 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     }
 
     const user = await findUserById(decoded.id);
-    if (!user) {
+    if (!user || (decoded.version ?? 0) !== user.sessionVersion) {
         throw new UnauthorizedError("User no longer exists");
     }
 

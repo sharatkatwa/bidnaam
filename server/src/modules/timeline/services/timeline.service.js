@@ -29,7 +29,7 @@ export async function createTimelineEvent({
   if (!formattedMessage) {
     switch (type) {
       case "BID_PLACED":
-        formattedMessage = `New highest bid of $${amount} placed`;
+        formattedMessage = `New highest bid of INR ${amount} placed`;
         break;
       case "AUCTION_CREATED":
         formattedMessage = `Auction "${title || ""}" was created`;
@@ -39,7 +39,7 @@ export async function createTimelineEvent({
         break;
       case "AUCTION_CLOSED":
         formattedMessage = metadata.winner || metadata.winnerId
-          ? `Auction completed. Winner declared for $${metadata.winningBid || amount || 0}`
+          ? `Auction completed. Winner declared for INR ${metadata.winningBid || amount || 0}`
           : "Auction completed with no bids placed";
         break;
       case "TIME_EXTENDED":

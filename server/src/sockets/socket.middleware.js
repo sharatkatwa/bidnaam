@@ -1,3 +1,4 @@
+import User from "../models/user.model.js";
 import { verifyAccessToken } from "../shared/utils/jwt.util.js";
 
 /**
@@ -6,7 +7,7 @@ import { verifyAccessToken } from "../shared/utils/jwt.util.js";
  * verifies access token, and attaches user payload to socket.user.
  * Allows anonymous connections for spectator mode while flagging guest status.
  */
-export function socketAuthMiddleware(socket, next) {
+export async function socketAuthMiddleware(socket, next) {
   try {
     const authHeader = socket.handshake.headers?.authorization;
     const token =
@@ -21,6 +22,8 @@ export function socketAuthMiddleware(socket, next) {
     }
 
     const decoded = verifyAccessToken(token);
+    const user = await User.findById(decoded.id);
+    if (!user?.isActive || (decoded.version ?? 0) !== user.sessionVersion) return next(new Error("Sign in again."));
     socket.user = {
       _id: (decoded.userId || decoded._id || decoded.id).toString(),
       email: decoded.email,

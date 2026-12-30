@@ -29,6 +29,7 @@ class AuctionEngine {
             throw new NotFoundError("Auction is required.");
         }
 
+        if (auction.status !== "active") throw new ValidationError("Auction is not live.");
         let room = this.roomManager.getRoom(auction._id);
 
         if (room) {
@@ -41,7 +42,10 @@ class AuctionEngine {
             auctionId: auction._id,
             endTime: auction.endTime,
             onExpire: async (auctionId) => {
-                await this.endAuction(auctionId);
+                // Serialize expiration with bids already accepted before the deadline.
+                await room.bidQueue.enqueue(async () => {
+                    if (room.timer.isExpired() && room.status === "active") await this.endAuction(auctionId);
+                }).catch(error => console.error("Auction close failed", error.message));
             },
         });
 
@@ -113,7 +117,7 @@ class AuctionEngine {
         return {
             success: true,
             message: winnerId
-                ? `Auction completed. Winner declared for $${winningBid}.`
+                ? `Auction completed. Winner declared for INR ${winningBid}.`
                 : "Auction completed with no winning bids.",
             auctionId,
             winner: winnerId,
@@ -211,6 +215,9 @@ class AuctionEngine {
             const { bidderId, amount } = bidData;
             const numericAmount = Number(amount);
             const timestamp = new Date();
+            const remaining = room.timer.getRemainingTime();
+            if (!remaining) throw new ValidationError("Auction has ended.");
+            const endTime = remaining <= 30_000 ? new Date(room.timer.endTime.getTime() + 30_000) : null;
 
             // 2. Persist Bid record in database via BidService
             const bidDoc = await createBid({
@@ -225,6 +232,7 @@ class AuctionEngine {
                 bidderId,
                 bidId: bidDoc._id,
                 timestamp,
+                endTime,
             });
 
             if (!updatedAuction) {
@@ -236,24 +244,22 @@ class AuctionEngine {
             room.highestBidder = bidderId.toString();
 
             // Anti-Sniping (SG-1): Extend countdown by 30s if bid arrives in last 30 seconds
-            if (room.timer) {
-                const remaining = room.timer.getRemainingTime();
-                if (remaining > 0 && remaining <= 30_000) {
-                    room.timer.extend(30_000);
-                    await createTimelineEvent({
-                        auctionId,
-                        type: "TIME_EXTENDED",
-                        metadata: { extendedSeconds: 30 },
-                    });
+            if (endTime) {
+                room.timer.restart(endTime);
+                await createTimelineEvent({
+                    auctionId,
+                    type: "TIME_EXTENDED",
+                    metadata: { extendedSeconds: 30 },
+                });
 
                     if (this.emitter) {
                         this.emitter.emitTimeExtended(auctionId, {
                             auctionId,
                             newEndTime: room.timer.endTime,
+                            remaining: room.timer.getRemainingTime(),
                             extendedSeconds: 30,
                         });
                     }
-                }
             }
 
             // 5. Record timeline event via TimelineService

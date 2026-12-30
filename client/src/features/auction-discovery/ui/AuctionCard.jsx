@@ -13,23 +13,13 @@ const swatches = ["bg-swatch-clay", "bg-swatch-slate", "bg-swatch-rust", "bg-swa
 
 export default function AuctionCard({ auction, index }) {
   const [ref, inView] = useInView();
-  const [endsInSec, setEndsInSec] = useState(auction.endsInSec ?? 0);
-  const [startsInSec, setStartsInSec] = useState(auction.startsInSec ?? 0);
+  const [now, setNow] = useState(Date.now);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-
+  const endsInSec = Math.max(0, Math.ceil((auction.endTime - now) / 1000));
+  const startsInSec = Math.max(0, Math.ceil((auction.startTime - now) / 1000));
   useEffect(() => {
-    if (auction.status !== "live") return;
-    const timer = setInterval(() => {
-      setEndsInSec((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [auction.status]);
-
-  useEffect(() => {
-    if (auction.status !== "upcoming") return;
-    const timer = setInterval(() => {
-      setStartsInSec((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
+    if (auction.status === "completed") return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [auction.status]);
 

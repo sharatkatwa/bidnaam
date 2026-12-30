@@ -27,10 +27,13 @@ function normalizeAuction(auction) {
     endsInSec: endTime ? Math.max(0, Math.round((endTime - now) / 1000)) : 0,
     startsInSec: startTime ? Math.max(0, Math.round((startTime - now) / 1000)) : 0,
     reservePrice: null,
+    startTime, endTime,
+    minimumIncrement: auction.minimumIncrement ?? 1,
+    replay: (auction.replay ?? []).map(b => ({ ...b, time: new Date(b.time).toLocaleTimeString() })),
     activeBidders: 0,
     spectators: 0,
     winnerId: auction.winner?._id ?? auction.winner ?? null,
-    paymentStatus: auction.paymentStatus ?? "none",
+    paymentStatus: auction.paymentStatus === "successful" ? "paid" : auction.paymentStatus ?? "none",
   };
 }
 
@@ -40,8 +43,8 @@ export function getAuctions() {
     .then((res) => res.data.data.auctions.map(normalizeAuction));
 }
 
-export function getAuctionById(id) {
+export function getAuctionById(id, view = false) {
   return axiosInstance
-    .get(`/auctions/${id}`)
+    .get(`/auctions/${id}`, { params: view ? { view: 1 } : {} })
     .then((res) => normalizeAuction(res.data.data.auction));
 }

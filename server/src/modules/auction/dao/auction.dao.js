@@ -54,7 +54,7 @@ export const getAllAuctions = async (filters = {}, options = {}) => {
  */
 export const updateAuction = async (auctionId, updateData) => {
   return await Auction.findByIdAndUpdate(auctionId, updateData, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   })
     .populate("seller", "email")
@@ -81,7 +81,7 @@ export const deleteAuction = async (auctionId) => {
  */
 export const updateHighestBid = async (
   auctionId,
-  { amount, bidderId, bidId, timestamp = new Date() }
+  { amount, bidderId, bidId, endTime, timestamp = new Date() }
 ) => {
   return await Auction.findOneAndUpdate(
     {
@@ -94,6 +94,7 @@ export const updateHighestBid = async (
     },
     {
       $set: {
+        ...(endTime && { endTime }),
         currentHighestBid: {
           amount,
           bidder: bidderId,
@@ -102,7 +103,7 @@ export const updateHighestBid = async (
         },
       },
     },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   )
     .populate("seller", "email")
     .populate("currentHighestBid.bidder", "email")

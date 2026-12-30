@@ -13,9 +13,10 @@ const bidStatusStyles = {
 
 export default function ProfilePage() {
   const { user } = useSelector((state) => state.auth);
-  const { profile, isLoading } = useProfileStats();
+  const { profile, isLoading, refetch } = useProfileStats();
 
   if (isLoading) return <Loader />;
+  if (!profile) return <button className="block mx-auto py-12 text-brand" onClick={() => refetch()}>Could not load profile. Try again</button>;
 
   return (
     <div className="max-w-4xl mx-auto px-6 py-14">
@@ -39,6 +40,7 @@ export default function ProfilePage() {
         <div className="panel reveal rounded-2xl p-6" style={{ animationDelay: "0.08s" }}>
           <h2 className="text-sm font-bold text-ink-dim uppercase tracking-wide mb-4">Bid history</h2>
           <ul className="flex flex-col gap-3">
+            {!profile.bidHistory.length && <li>No bids yet.</li>}
             {profile.bidHistory.map((bid) => (
               <li key={bid.id} className="flex items-center justify-between text-sm">
                 <span className="text-ink/90">{bid.lotTitle}</span>
@@ -54,6 +56,7 @@ export default function ProfilePage() {
         <div className="panel reveal rounded-2xl p-6" style={{ animationDelay: "0.14s" }}>
           <h2 className="text-sm font-bold text-ink-dim uppercase tracking-wide mb-4">My auctions</h2>
           <ul className="flex flex-col gap-3">
+            {!profile.myAuctions.length && <li>No listings yet.</li>}
             {profile.myAuctions.map((auction) => (
               <li key={auction.id}>
                 <Link

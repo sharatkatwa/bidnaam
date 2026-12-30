@@ -1,152 +1,118 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSocket } from "../../api/socket.js";
-import { SOCKET_EVENTS } from "../data/socketEvents.js";
+import { SOCKET_EVENTS as E } from "../data/socketEvents.js";
 import { getAuctionById } from "../../features/auction-discovery/service/auctionService.js";
-import { mockRoom } from "../data/mockRoom.js";
 import { formatCurrency } from "../utils/formatTime.js";
 
-export function useAuctionRoom(auctionId) {
-  const { isAuthenticated } = useSelector((state) => state.auth);
-
+export function useAuctionRoom(auctionId, spectator = false) {
+  const token = useSelector(state => state.auth.token);
+  const cache = useQueryClient();
+  const viewed = useRef(null);
   const query = useQuery({
     queryKey: ["auction", auctionId],
-    queryFn: () => getAuctionById(auctionId),
-    enabled: Boolean(auctionId),
+    queryFn: async () => {
+      const result = await getAuctionById(auctionId, viewed.current !== auctionId);
+      viewed.current = auctionId;
+      return result;
+    },
+    staleTime: 0,
     retry: false,
+    refetchInterval: ({ state: { data } }) =>
+      data?.status === "upcoming" || (data?.status === "live" && data.endTime <= Date.now()) ? 3000 : false,
   });
-
-  const real = query.data;
-  const room = real ?? mockRoom;
-
-  const [currentBid, setCurrentBid] = useState(room.currentBid);
-  const [currentBidder, setCurrentBidder] = useState(room.currentBidder);
-  const [bidCount, setBidCount] = useState(room.bidCount);
-  const [remaining, setRemaining] = useState(room.endsInSec);
-  const [heat, setHeat] = useState(40);
-  const [activeBidders, setActiveBidders] = useState(room.activeBidders ?? 0);
-  const [spectators, setSpectators] = useState(room.spectators ?? 0);
+  const room = query.data;
+  const live = room?.status === "live";
+  const [now, setNow] = useState(Date.now);
   const [bidError, setBidError] = useState(null);
-  const [timeline, setTimeline] = useState([
-    { id: 1, label: `${room.currentBidder} bid ${formatCurrency(room.currentBid)}` },
-  ]);
+  const remaining = live ? Math.max(0, Math.ceil((room.endTime - now) / 1000)) : 0;
 
-  const addTimelineEvent = useCallback((label) => {
-    setTimeline((prev) => [{ id: Date.now(), label }, ...prev].slice(0, 8));
-  }, []);
-
-  // Sync local state whenever a fresh real auction fetch lands
   useEffect(() => {
-    if (!real) return;
-    setCurrentBid(real.currentBid);
-    setCurrentBidder(real.currentBidder);
-    setBidCount(real.bidCount);
-    setRemaining(real.endsInSec);
-    setTimeline([
-      { id: 1, label: real.bidCount > 0 ? `${real.currentBidder} bid ${formatCurrency(real.currentBid)}` : "Auction opened for bidding" },
-    ]);
-  }, [real]);
-
-  // Real-time: join the auction room over Socket.io once we have a real auction
-  useEffect(() => {
-    if (!auctionId || !real) return;
-
-    const socket = getSocket();
-    socket.connect();
-    socket.emit(SOCKET_EVENTS.JOIN_ROOM, {
-      auctionId,
-      role: isAuthenticated ? "participant" : "spectator",
-    });
-
-    function onRoomState(state) {
-      if (typeof state.highestBid === "number") setCurrentBid(state.highestBid);
-      if (state.highestBidderEmail) setCurrentBidder(state.highestBidderEmail.split("@")[0]);
-      if (typeof state.timeRemaining === "number") setRemaining(Math.round(state.timeRemaining / 1000));
-      if (typeof state.bidCount === "number") setBidCount(state.bidCount);
-      setActiveBidders(state.participantsCount ?? 0);
-      setSpectators(state.spectatorsCount ?? 0);
-    }
-
-    function onBidUpdated(payload) {
-      const bidderName = payload.highestBidderEmail?.split("@")[0] ?? "a bidder";
-      setCurrentBid(payload.highestBid);
-      setCurrentBidder(bidderName);
-      setBidCount((prev) => prev + 1);
-      setHeat((prev) => Math.min(100, prev + 15));
-      addTimelineEvent(`${bidderName} bid ${formatCurrency(payload.highestBid)}`);
-    }
-
-    function onTimerTick(payload) {
-      if (typeof payload.remaining === "number") setRemaining(Math.round(payload.remaining / 1000));
-    }
-
-    function onAuctionEnded() {
-      setRemaining(0);
-    }
-
-    function onUserJoined(payload) {
-      setActiveBidders(payload.participantsCount ?? 0);
-      setSpectators(payload.spectatorsCount ?? 0);
-    }
-
-    function onSocketError(payload) {
-      setBidError(payload?.error || "Bid could not be placed. Try again.");
-    }
-
-    socket.on(SOCKET_EVENTS.ROOM_STATE, onRoomState);
-    socket.on(SOCKET_EVENTS.BID_UPDATED, onBidUpdated);
-    socket.on(SOCKET_EVENTS.TIMER_TICK, onTimerTick);
-    socket.on(SOCKET_EVENTS.AUCTION_ENDED, onAuctionEnded);
-    socket.on(SOCKET_EVENTS.USER_JOINED, onUserJoined);
-    socket.on(SOCKET_EVENTS.ERROR, onSocketError);
-
-    return () => {
-      socket.emit(SOCKET_EVENTS.LEAVE_ROOM, { auctionId });
-      socket.off(SOCKET_EVENTS.ROOM_STATE, onRoomState);
-      socket.off(SOCKET_EVENTS.BID_UPDATED, onBidUpdated);
-      socket.off(SOCKET_EVENTS.TIMER_TICK, onTimerTick);
-      socket.off(SOCKET_EVENTS.AUCTION_ENDED, onAuctionEnded);
-      socket.off(SOCKET_EVENTS.USER_JOINED, onUserJoined);
-      socket.off(SOCKET_EVENTS.ERROR, onSocketError);
-    };
-  }, [auctionId, real, isAuthenticated, addTimelineEvent]);
-
-  // Mock-mode local countdown — real rooms get their countdown from timer_tick instead
-  useEffect(() => {
-    if (real) return;
-    const timer = setInterval(() => setRemaining((prev) => (prev > 0 ? prev - 1 : 0)), 1000);
+    if (!live) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [real]);
+  }, [live]);
 
-  function placeBid(amount) {
-    if (!amount || amount <= currentBid) {
-      return { ok: false, error: "Bid must be higher than the current bid." };
-    }
+  useEffect(() => {
+    if (!live || remaining > 0) return;
+    cache.invalidateQueries({ queryKey: ["auction", auctionId] });
+  }, [live, remaining, cache, auctionId]);
 
-    if (real) {
+  useEffect(() => {
+    if (!live) return;
+    const socket = getSocket();
+    const key = ["auction", auctionId];
+    const update = change => cache.setQueryData(key, old =>
+      old?.status === "live" ? { ...old, ...change(old) } : old);
+    const counts = p => ({ activeBidders: p.participantsCount ?? 0, spectators: p.spectatorsCount ?? 0 });
+    const join = () => {
       setBidError(null);
-      getSocket().emit(SOCKET_EVENTS.SUBMIT_BID, { auctionId, amount });
-      return { ok: true };
-    }
+      socket.emit(E.JOIN_ROOM, { auctionId, role: token && !spectator ? "participant" : "spectator" });
+    };
+    const sync = p => {
+      if (p.auctionId !== auctionId) return;
+      update(() => ({
+        ...counts(p), currentBid: p.highestBid, bidCount: p.bidCount,
+        currentBidder: p.highestBidderEmail?.split("@")[0] ?? "No bids yet",
+        endTime: Date.now() + p.timeRemaining,
+        timeline: p.timeline.map(t => ({ id: t._id, label: t.message })).slice(-8).reverse(),
+      }));
+    };
+    const bid = p => {
+      if (p.auctionId !== auctionId) return;
+      const name = p.highestBidderEmail?.split("@")[0] ?? "Bidder";
+      update(old => ({
+        currentBid: p.highestBid, currentBidder: name, bidCount: old.bidCount + 1,
+        timeline: [{ id: p.bid._id, label: name + " bid " + formatCurrency(p.highestBid) },
+          ...(old.timeline ?? [])].slice(0, 8),
+      }));
+      cache.invalidateQueries({ queryKey: ["auctions"] });
+    };
+    const extend = p => {
+      if (p.auctionId === auctionId) update(() => ({ endTime: Date.now() + p.remaining }));
+    };
+    const end = p => {
+      if (p.auctionId !== auctionId) return;
+      update(() => ({ status: "completed", winnerId: p.winner, paymentStatus: p.auction.paymentStatus }));
+      cache.invalidateQueries({ queryKey: key });
+      cache.invalidateQueries({ queryKey: ["auctions"] });
+    };
+    const presence = p => update(() => counts(p));
+    const fail = p => {
+      setBidError(p.error);
+      cache.invalidateQueries({ queryKey: key });
+    };
+    const listeners = { connect: join, [E.ROOM_STATE]: sync, [E.BID_UPDATED]: bid,
+      [E.TIME_EXTENDED]: extend, [E.AUCTION_ENDED]: end, [E.USER_JOINED]: presence,
+      [E.USER_LEFT]: presence, [E.ERROR]: fail };
+    for (const [event, handler] of Object.entries(listeners)) socket.on(event, handler);
+    if (socket.connected) join();
+    else socket.connect();
+    return () => {
+      for (const [event, handler] of Object.entries(listeners)) socket.off(event, handler);
+      socket.disconnect();
+    };
+  }, [auctionId, live, token, spectator, cache]);
 
-    setCurrentBid(amount);
-    setCurrentBidder("You");
-    setBidCount((prev) => prev + 1);
-    setHeat((prev) => Math.min(100, prev + 15));
-    addTimelineEvent(`You bid ${formatCurrency(amount)}`);
-    return { ok: true };
+  async function placeBid(amount) {
+    const socket = getSocket();
+    if (!live || !remaining || !socket.connected || !token || spectator)
+      return { ok: false, error: "Bidding unavailable. Check your connection and sign-in." };
+    if (!Number.isFinite(amount) || amount <= 0 || amount < room.currentBid + (room.bidCount ? room.minimumIncrement : 0))
+      return { ok: false, error: "Enter a valid bid meeting the minimum." };
+    try {
+      return await socket.timeout(8000).emitWithAck(E.SUBMIT_BID, { auctionId, amount });
+    } catch {
+      cache.invalidateQueries({ queryKey: ["auction", auctionId] });
+      return { ok: false, error: "Bid unconfirmed. Check the current bid before retrying." };
+    }
   }
 
   return {
-    room: { ...room, activeBidders, spectators },
-    currentBid,
-    currentBidder,
-    bidCount,
-    remaining,
-    heat,
-    timeline,
-    placeBid,
-    bidError,
+    room, isLoading: query.isLoading, retry: query.refetch, remaining, bidError, placeBid,
+    currentBid: room?.currentBid, currentBidder: room?.currentBidder,
+    bidCount: room?.bidCount, heat: Math.min(100, (room?.bidCount ?? 0) * 15),
+    timeline: room?.timeline ?? [],
   };
 }

@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { useMutation } from "@tanstack/react-query";
+import api from "../../../api/axiosInstance.js";
+import { Link, useLocation } from "react-router";
 import { useForgotPassword } from "../hooks/useForgotPassword.js";
 import { usePointerTilt } from "../../../shared/hooks/usePointerTilt.js";
 import Button from "../../../shared/components/Button.jsx";
@@ -9,7 +11,12 @@ const fieldClass =
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
-  const resetRequest = useForgotPassword();
+  const location = useLocation();
+  const resetting = location.pathname === "/reset-password";
+  const [password, setPassword] = useState("");
+  const request = useForgotPassword();
+  const change = useMutation({ mutationFn: () => api.post("/auth/reset-password", { token: location.hash.slice(1), password }) });
+  const resetRequest = resetting ? change : request;
   const tilt = usePointerTilt();
 
   function handleSubmit(e) {
@@ -23,7 +30,6 @@ export default function ForgotPasswordPage() {
         <div className="relative" style={{ perspective: "1400px" }}>
           <div className="paper absolute inset-0 rounded-3xl translate-x-2.5 translate-y-3 -rotate-2 opacity-50" aria-hidden="true" />
           <div
-            ref={tilt.ref}
             onPointerMove={tilt.onPointerMove}
             onPointerLeave={tilt.onPointerLeave}
             style={tilt.style}
@@ -32,33 +38,31 @@ export default function ForgotPasswordPage() {
             <div className="text-xs font-bold uppercase tracking-widest text-urgent mb-3">
               Reset access
             </div>
-            <h2 className="font-display font-black text-3xl mb-2">Forgot password?</h2>
+            <h2 className="font-display font-black text-3xl mb-2">{resetting ? "New password" : "Forgot password?"}</h2>
 
             {resetRequest.isSuccess ? (
               <p className="text-paper-ink-dim text-sm leading-relaxed">
-                If an account exists for <b className="text-paper-ink">{email}</b>, a
-                reset link is on its way.
+                {resetting ? "Password updated. Log in with your new password." : resetRequest.data?.local ? "Local test mode. Check server/.local-mail for the reset link if this account exists." : "If this account exists, check your email for a reset link."}
               </p>
             ) : (
               <>
                 <p className="text-paper-ink-dim text-sm mb-8 leading-relaxed">
-                  Enter your email and we'll send you a link to get back into the
-                  arena.
+                  {resetting ? "Choose a password with at least 8 characters." : "Enter your email to request a reset link."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="flex flex-col gap-6">
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-widest text-paper-ink-dim mb-2">
-                      Email
+                      {resetting ? "Password" : "Email"}
                     </label>
-                    <input
+                    {resetting ? <input type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={password} onChange={e => setPassword(e.target.value)} className={fieldClass} /> : <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@bidarena.com"
                       className={fieldClass}
                       required
-                    />
+                    />}
                   </div>
 
                   <Button
@@ -67,12 +71,12 @@ export default function ForgotPasswordPage() {
                     disabled={resetRequest.isPending}
                     className="w-full mt-1"
                   >
-                    {resetRequest.isPending ? "Sending..." : "Send reset link"}
+                    {resetRequest.isPending ? "Please wait..." : resetting ? "Update password" : "Send reset link"}
                   </Button>
 
                   {resetRequest.isError && (
                     <p className="text-urgent text-sm text-center">
-                      Couldn't send the link. Try again.
+                      {resetRequest.error.response?.data?.message ?? "Request failed. Try again."}
                     </p>
                   )}
                 </form>

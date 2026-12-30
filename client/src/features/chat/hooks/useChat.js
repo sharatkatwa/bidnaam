@@ -1,17 +1,16 @@
 import { useState, useEffect } from "react";
 import { getSocket } from "../../../api/socket.js";
 import { SOCKET_EVENTS } from "../../../shared/data/socketEvents.js";
-import { mockMessages } from "../data/mockMessages.js";
 
 export function useChat(auctionId) {
-  const [messages, setMessages] = useState(mockMessages);
+  const [messages, setMessages] = useState([]);
   const [pinnedId, setPinnedId] = useState(null);
   const [mutedUsers, setMutedUsers] = useState([]);
 
   useEffect(() => {
     if (!auctionId) return;
     const socket = getSocket();
-    socket.connect();
+
 
     function onChatMessage(payload) {
       const user = payload.senderEmail?.includes("@")
@@ -29,12 +28,7 @@ export function useChat(auctionId) {
   function sendMessage(text) {
     if (!text.trim()) return;
 
-    if (auctionId) {
-      getSocket().emit(SOCKET_EVENTS.SEND_CHAT, { auctionId, message: text });
-      return;
-    }
-
-    setMessages((prev) => [...prev, { id: Date.now(), user: "You", text }].slice(-30));
+    if (auctionId && getSocket().connected) getSocket().emit(SOCKET_EVENTS.SEND_CHAT, { auctionId, message: text });
   }
 
   function deleteMessage(id) {

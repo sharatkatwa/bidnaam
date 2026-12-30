@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useParams, useNavigate, Link } from "react-router";
 import { useSelector } from "react-redux";
+import Loader from "../../../shared/components/Loader.jsx";
+import AuctionLoadError from "../../../shared/components/AuctionLoadError.jsx";
 import { useAuctionRoom } from "../../../shared/hooks/useAuctionRoom.js";
 import Button from "../../../shared/components/Button.jsx";
 import Badge from "../../../shared/components/Badge.jsx";
@@ -16,12 +18,15 @@ export default function AuctionDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useSelector((state) => state.auth);
-  const { room, currentBid, currentBidder, bidCount, remaining, timeline } =
+  const { room, isLoading, retry, currentBid, currentBidder, bidCount, remaining, timeline } =
     useAuctionRoom(id);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
+  if (isLoading) return <Loader />;
+  if (!room) return <AuctionLoadError retry={retry} />;
+
   const urgent = remaining <= 30 && remaining > 0;
-  const ended = remaining <= 0;
+  const ended = room.status === "completed";
   const isWinner = isAuthenticated && room.winnerId && user?._id === room.winnerId;
 
   function handlePointerMove(e) {
@@ -85,8 +90,8 @@ export default function AuctionDetailsPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Badge status={ended ? "completed" : "live"}>
-                {ended ? "Ended" : "Live"}
+              <Badge status={room.status}>
+                {ended ? "Ended" : room.status === "upcoming" ? "Upcoming" : "Live"}
               </Badge>
               <WatchButton auctionId={id} />
             </div>
@@ -118,7 +123,7 @@ export default function AuctionDetailsPage() {
             </ul>
           </div>
 
-          {ended && <BidReplay />}
+          {ended && <BidReplay key={id} events={room.replay} />}
         </div>
 
         <div className="reveal min-w-0" style={{ animationDelay: "0.1s" }}>
@@ -157,10 +162,10 @@ export default function AuctionDetailsPage() {
                 <Button
                   variant="primary"
                   onClick={handlePrimaryCta}
-                  disabled={ended}
+                  disabled={!remaining}
                   className="w-full"
                 >
-                  {ended
+                  {room.status === "upcoming" ? "Upcoming" : ended
                     ? "Auction ended"
                     : isAuthenticated
                       ? "Enter the arena →"
@@ -168,11 +173,11 @@ export default function AuctionDetailsPage() {
                 </Button>
               )}
 
-              <Link to={`/auction/${id}/spectate`}>
+              {remaining > 0 && <Link to={`/auction/${id}/spectate`}>
                 <Button variant="outline" className="w-full">
                   Watch live
                 </Button>
-              </Link>
+              </Link>}
             </div>
 
             {isWinner && room.paymentStatus !== "paid" && (

@@ -1,5 +1,7 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { useParams, Link } from "react-router";
+import Loader from "../../../shared/components/Loader.jsx";
+import AuctionLoadError from "../../../shared/components/AuctionLoadError.jsx";
 import { useAuctionRoom } from "../../../shared/hooks/useAuctionRoom.js";
 import Button from "../../../shared/components/Button.jsx";
 import Badge from "../../../shared/components/Badge.jsx";
@@ -36,7 +38,7 @@ function spawnBidBurst(el) {
 export default function AuctionRoomPage() {
   const { id } = useParams();
   const {
-    room,
+    room, isLoading, retry,
     currentBid,
     currentBidder,
     bidCount,
@@ -49,21 +51,18 @@ export default function AuctionRoomPage() {
   const [bidInput, setBidInput] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!bidError) return;
-    setError(bidError);
-    const timer = setTimeout(() => setError(""), 3000);
-    return () => clearTimeout(timer);
-  }, [bidError]);
   const bidButtonRef = useRef(null);
 
-  const minNextBid = currentBid + 50;
+  if (isLoading) return <Loader />;
+  if (!room) return <AuctionLoadError retry={retry} />;
+
+  const minNextBid = currentBid + (bidCount ? room.minimumIncrement : 0);
   const urgent = remaining <= 30 && remaining > 0;
-  const ended = remaining <= 0;
+  const ended = room.status === "completed";
   const reserveMet = currentBid >= room.reservePrice;
 
-  function attemptBid(amount, sourceEl) {
-    const result = placeBid(amount);
+  async function attemptBid(amount, sourceEl) {
+    const result = await placeBid(amount);
     if (!result.ok) {
       setError(result.error);
       setTimeout(() => setError(""), 2000);
@@ -105,8 +104,8 @@ export default function AuctionRoomPage() {
                 by {room.seller} · Lot {id}
               </p>
             </div>
-            <Badge status={ended ? "completed" : "live"}>
-              {ended ? "Ended" : "Live"}
+            <Badge status={room.status}>
+              {ended ? "Ended" : room.status === "upcoming" ? "Upcoming" : "Live"}
             </Badge>
           </div>
 
@@ -143,11 +142,11 @@ export default function AuctionRoomPage() {
             </div>
           </div>
 
-          {!ended ? (
+          {!remaining && !ended ? <p>{room.status === "upcoming" ? "Bidding has not started." : "Confirming results..."}</p> : !ended ? (
             <>
               <form onSubmit={handleSubmit} className="mt-6 flex gap-3">
                 <input
-                  type="number"
+                  type="number" step="0.01"
                   value={bidInput}
                   onChange={(e) => setBidInput(e.target.value)}
                   placeholder={`Min. ${formatCurrency(minNextBid)}`}
@@ -173,16 +172,17 @@ export default function AuctionRoomPage() {
                 ))}
               </div>
 
-              {error && <p className="text-urgent text-sm mt-2">{error}</p>}
+              {(error || bidError) && <p className="text-urgent text-sm mt-2">{error || bidError}</p>}
             </>
-          ) : reserveMet ? (
+          ) : room.winnerId ? (
             <div className="mt-6 panel rounded-xl p-4 text-center text-ink-dim">
               Auction closed. Winner:{" "}
               <b className="text-brand">{currentBidder}</b>
+              <Link className="block underline" to={`/auction/${id}`}>View results and payment</Link>
             </div>
           ) : (
             <div className="mt-6 panel rounded-xl p-4 text-center text-ink-dim">
-              Auction closed. <b className="text-ink">Reserve price wasn't met</b> — no sale.
+              Auction closed without a winner.
             </div>
           )}
         </div>
@@ -230,7 +230,7 @@ export default function AuctionRoomPage() {
             </ul>
           </div>
 
-          <ChatPanel auctionId={id} />
+          {room.status === "live" && <ChatPanel key={id} auctionId={id} />}
         </div>
       </div>
     </div>

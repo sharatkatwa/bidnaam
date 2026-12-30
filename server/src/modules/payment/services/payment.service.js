@@ -49,7 +49,7 @@ export async function createRazorpayOrderService(auctionId, userId) {
     throw new ForbiddenError("Only the auction winner is authorized to initiate payment.");
   }
 
-  if (auction.paymentStatus === "paid") {
+  if (["paid", "successful"].includes(auction.paymentStatus)) {
     throw new ValidationError("Payment has already been completed for this auction.");
   }
 
@@ -136,7 +136,7 @@ export async function verifyRazorpayPaymentService(
     throw new NotFoundError("Payment record not found for this order");
   }
 
-  if (payment.status === "SUCCESS" && auction.paymentStatus === "paid") {
+  if (payment.status === "SUCCESS" && ["paid", "successful"].includes(auction.paymentStatus)) {
     return {
       success: true,
       message: "Payment already verified successfully.",

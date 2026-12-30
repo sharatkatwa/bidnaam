@@ -21,13 +21,14 @@ async function startServer() {
 
     // Attach io and emitter references to Express app & engine
     app.set("io", io);
+    app.set("engine", engine);
     engine.emitter = emitter;
 
     // 5. Re-hydrate active rooms & timers on restart (Scenario S-15)
     await engine.recoverAuction();
 
     // 6. Start Auction Scheduler to periodically check scheduled auctions
-    const scheduler = new AuctionScheduler(engine, 30_000);
+    const scheduler = new AuctionScheduler(engine, 5000);
     scheduler.start();
 
     // 7. Start HTTP & Socket server
@@ -36,4 +37,8 @@ async function startServer() {
     });
 }
 
-startServer();
+startServer().catch((error) => {
+    console.error("[BidArena] Startup failed:", error.code ?? error.name);
+    console.error("Check MongoDB connectivity and MONGODB_URI. For local MongoDB use npm run dev:local.");
+    process.exit(1);
+});

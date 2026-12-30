@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
 import { createOrder, verifyPayment } from "../service/paymentService.js";
 
@@ -14,9 +14,11 @@ function loadRazorpayScript() {
 }
 
 export function usePayment(auctionId, auctionTitle) {
+  const cache = useQueryClient();
   const user = useSelector((state) => state.auth.user);
 
   return useMutation({
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["auction", auctionId] }),
     mutationFn: async () => {
       const scriptLoaded = await loadRazorpayScript();
       if (!scriptLoaded) {

@@ -2,12 +2,14 @@ import { useState } from "react";
 import { useAuctions } from "../hooks/useAuctions.js";
 import AuctionCard from "./AuctionCard.jsx";
 import Loader from "../../../shared/components/Loader.jsx";
+import AuctionLoadError from "../../../shared/components/AuctionLoadError.jsx";
 
 const filters = ["all", "live", "upcoming", "completed"];
 
 export default function AuctionDiscoveryPage() {
   const [filter, setFilter] = useState("all");
-  const { auctions, isLoading } = useAuctions();
+  const { auctions, isLoading, isLoadingError, isPaused, refetch } = useAuctions();
+  if (isLoadingError || isPaused) return <AuctionLoadError retry={refetch} />;
 
   const visible = filter === "all" ? auctions : auctions.filter((a) => a.status === filter);
 

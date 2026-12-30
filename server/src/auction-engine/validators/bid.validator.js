@@ -9,7 +9,7 @@ export function validateBid(room, bidData) {
   const { bidderId, amount } = bidData;
   const numericAmount = Number(amount);
 
-  if (!bidderId || isNaN(numericAmount) || numericAmount <= 0) {
+  if (!bidderId || !Number.isFinite(numericAmount) || numericAmount <= 0) {
     throw new ValidationError("Valid bidderId and positive bid amount are required.");
   }
 
@@ -37,7 +37,7 @@ export function validateBid(room, bidData) {
 
   if (numericAmount < requiredAmount) {
     throw new ValidationError(
-      `Bid rejected: Minimum required bid is $${requiredAmount} (current highest: $${room.highestBid}, increment: $${minIncrement}).`
+      `Bid rejected: Minimum required bid is INR ${requiredAmount} (current highest: INR ${room.highestBid}, increment: INR ${minIncrement}).`
     );
   }
 

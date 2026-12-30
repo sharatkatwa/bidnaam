@@ -1,3 +1,4 @@
+import Bid from "../models/bid.model.js";
 import { SOCKET_EVENTS } from "./socket.events.js";
 import { getAuctionTimeline } from "../modules/timeline/services/timeline.service.js";
 import { findUserById } from "../modules/auth/dao/user.dao.js";
@@ -41,7 +42,7 @@ export function registerSocketHandlers(io, socket, engine, emitter) {
 
       // Fetch recent timeline events for state synchronization
       const timelineEvents = await getAuctionTimeline(targetAuctionId, 50);
-      const bidCount = timelineEvents.filter((event) => event.type === "BID_PLACED").length;
+      const bidCount = await Bid.countDocuments({ auction: targetAuctionId });
 
       // Resolve the highest bidder's email for display (room state only stores the raw id)
       let highestBidderEmail = null;
@@ -80,24 +81,18 @@ export function registerSocketHandlers(io, socket, engine, emitter) {
   });
 
   // 2. SUBMIT BID Event (FR-9 Bid Submission)
-  socket.on(SOCKET_EVENTS.SUBMIT_BID, async (data) => {
+  socket.on(SOCKET_EVENTS.SUBMIT_BID, async (data, ack) => {
+    const reject = error => typeof ack === "function" ? ack({ ok: false, error }) : emitter.emitError(socket, error);
     try {
       if (!socket.user) {
-        return emitter.emitError(
-          socket,
-          "Authentication required to submit a bid.",
-          "UNAUTHORIZED"
-        );
+        return reject("Sign in again to bid.");
       }
 
       const auctionId = data?.auctionId || socket.currentRoom;
       const amount = data?.amount;
 
       if (!auctionId || amount === undefined || isNaN(Number(amount))) {
-        return emitter.emitError(
-          socket,
-          "Valid auctionId and bid amount are required."
-        );
+        return reject("Valid auction and bid amount required.");
       }
 
       const targetAuctionId = auctionId.toString();
@@ -113,14 +108,16 @@ export function registerSocketHandlers(io, socket, engine, emitter) {
 
       // Broadcast valid bid update to all clients in the room
       emitter.emitBidUpdated(targetAuctionId, {
+        auctionId: targetAuctionId,
         bid: result.bid,
         highestBid: result.highestBid,
         highestBidder: result.highestBidder,
         highestBidderEmail: socket.user.email,
         timestamp: new Date(),
       });
+      if (typeof ack === "function") ack({ ok: true });
     } catch (error) {
-      emitter.emitError(socket, error.message);
+      reject(error.message);
     }
   });
 
@@ -164,7 +161,10 @@ export function registerSocketHandlers(io, socket, engine, emitter) {
         socket.leave(targetAuctionId);
         socket.currentRoom = null;
 
+        const room = engine.roomManager.getRoom(targetAuctionId);
         emitter.emitUserLeft(targetAuctionId, {
+          participantsCount: room?.participants.size ?? 0,
+          spectatorsCount: room?.spectators.size ?? 0,
           userId,
         });
       }
@@ -184,7 +184,10 @@ export function registerSocketHandlers(io, socket, engine, emitter) {
 
         await engine.leaveAuction(auctionId, userId);
 
+        const room = engine.roomManager.getRoom(auctionId);
         emitter.emitUserLeft(auctionId, {
+          participantsCount: room?.participants.size ?? 0,
+          spectatorsCount: room?.spectators.size ?? 0,
           userId,
         });
       }
