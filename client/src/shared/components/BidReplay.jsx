@@ -1,22 +1,19 @@
 import { useState, useEffect } from "react";
-import { mockReplayEvents } from "../data/mockReplay.js";
 import { formatCurrency } from "../utils/formatTime.js";
 
-export default function BidReplay() {
+export default function BidReplay({ events }) {
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     if (!playing) return;
-    if (step >= mockReplayEvents.length - 1) {
-      setPlaying(false);
-      return;
-    }
+    if (step >= events.length - 1) return;
     const timer = setTimeout(() => setStep((prev) => prev + 1), 900);
     return () => clearTimeout(timer);
-  }, [playing, step]);
+  }, [playing, step, events.length]);
 
-  const current = mockReplayEvents[step];
+  const current = events[step];
+  if (!current) return null;
 
   function handleScrub(e) {
     setPlaying(false);
@@ -24,7 +21,7 @@ export default function BidReplay() {
   }
 
   function handlePlayPause() {
-    if (step >= mockReplayEvents.length - 1) setStep(0);
+    if (step >= events.length - 1) { setStep(0); setPlaying(true); return; }
     setPlaying((prev) => !prev);
   }
 
@@ -39,20 +36,20 @@ export default function BidReplay() {
             {formatCurrency(current.amount)}
           </div>
         </div>
-        <Button onClick={handlePlayPause} playing={playing} step={step} />
+        <Button onClick={handlePlayPause} playing={playing} finished={step >= events.length - 1} />
       </div>
 
       <input
         type="range"
         min={0}
-        max={mockReplayEvents.length - 1}
+        max={events.length - 1}
         value={step}
         onChange={handleScrub}
         className="w-full accent-brand"
       />
 
       <ul className="flex flex-col gap-1.5 mt-4 max-h-40 overflow-y-auto">
-        {mockReplayEvents.map((event, i) => (
+        {events.map((event, i) => (
           <li
             key={event.id}
             className={`text-sm flex justify-between px-2 py-1 rounded ${i === step ? "bg-brand/15 text-ink" : "text-ink-dim"}`}
@@ -66,15 +63,14 @@ export default function BidReplay() {
   );
 }
 
-function Button({ onClick, playing, step }) {
-  const finished = step >= mockReplayEvents.length - 1;
+function Button({ onClick, playing, finished }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="px-4 py-2 rounded-lg text-sm font-semibold bg-brand text-[#1A0F04] hover:brightness-110 transition"
     >
-      {playing ? "Pause" : finished ? "Replay" : "Play"}
+      {finished ? "Replay" : playing ? "Pause" : "Play"}
     </button>
   );
 }

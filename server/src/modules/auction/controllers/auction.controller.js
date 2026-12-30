@@ -13,6 +13,8 @@ import {
   updateAuction,
   deleteAuction,
 } from "../dao/auction.dao.js";
+import Bid from "../../../models/bid.model.js";
+import Auction from "../../../models/auction.model.js";
 import Timeline from "../../../models/timeline.model.js";
 import {
   uploadToImageKit,
@@ -78,6 +80,8 @@ export const createAuctionController = asyncHandler(async (req, res) => {
     },
   });
 
+  if (status === "active") await req.app.get("engine").startAuction(auction);
+
   // Log timeline event for auction creation
   await Timeline.create({
     auction: auction._id,
@@ -129,12 +133,17 @@ export const getAllAuctionsController = asyncHandler(async (req, res) => {
     limit: limitNum,
   });
 
+  const counts = await Bid.aggregate([
+    { $match: { auction: { $in: auctions.map(a => a._id) } } },
+    { $group: { _id: "$auction", count: { $sum: 1 } } },
+  ]);
+  const totals = new Map(counts.map(c => [String(c._id), c.count]));
   return successResponse(
     res,
     "Auctions retrieved successfully",
     StatusCodes.OK,
     {
-      auctions,
+      auctions: auctions.map(a => ({ ...a.toObject(), bidCount: totals.get(String(a._id)) ?? 0 })),
       page: pageNum,
       limit: limitNum,
       count: auctions.length,
@@ -153,11 +162,18 @@ export const getAuctionByIdController = asyncHandler(async (req, res) => {
     throw new NotFoundError("Auction not found");
   }
 
+  const replay = auction.status === "completed"
+    ? await Bid.find({ auction: id }).sort({ createdAt: 1, _id: 1 }).populate("bidder", "email").lean()
+    : [];
+  const bidCount = replay.length || await Bid.countDocuments({ auction: id });
+  if (req.query.view === "1") await Auction.updateOne({ _id: id }, { $inc: { views: 1 } });
   return successResponse(
     res,
     "Auction retrieved successfully",
     StatusCodes.OK,
-    { auction }
+    { auction: { ...auction.toObject(), bidCount, replay: replay.map(b => ({
+      id: b._id, amount: b.amount, time: b.createdAt, bidder: b.bidder?.email.split("@")[0] ?? "Bidder",
+    })) } }
   );
 });
 

@@ -1,4 +1,6 @@
 import { useParams, Link } from "react-router";
+import Loader from "../../../shared/components/Loader.jsx";
+import AuctionLoadError from "../../../shared/components/AuctionLoadError.jsx";
 import { useAuctionRoom } from "../../../shared/hooks/useAuctionRoom.js";
 import Badge from "../../../shared/components/Badge.jsx";
 import {
@@ -10,17 +12,20 @@ import ChatPanel from "../../chat/ui/ChatPanel.jsx";
 export default function SpectatorPage() {
   const { id } = useParams();
   const {
-    room,
+    room, isLoading, retry,
     currentBid,
     currentBidder,
     bidCount,
     remaining,
     heat,
     timeline,
-  } = useAuctionRoom(id);
+  } = useAuctionRoom(id, true);
+
+  if (isLoading) return <Loader />;
+  if (!room) return <AuctionLoadError retry={retry} />;
 
   const urgent = remaining <= 30 && remaining > 0;
-  const ended = remaining <= 0;
+  const ended = room.status === "completed";
   const reserveMet = currentBid >= room.reservePrice;
 
   return (
@@ -52,8 +57,8 @@ export default function SpectatorPage() {
             </div>
             <div className="flex gap-2">
               <Badge status="upcoming">Spectator</Badge>
-              <Badge status={ended ? "completed" : "live"}>
-                {ended ? "Ended" : "Live"}
+              <Badge status={room.status}>
+                {ended ? "Ended" : room.status === "upcoming" ? "Upcoming" : "Live"}
               </Badge>
             </div>
           </div>
@@ -140,7 +145,7 @@ export default function SpectatorPage() {
             </ul>
           </div>
 
-          <ChatPanel auctionId={id} />
+          {room.status === "live" && <ChatPanel key={id} auctionId={id} />}
         </div>
       </div>
     </div>

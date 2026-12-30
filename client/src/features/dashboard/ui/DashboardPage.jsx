@@ -7,11 +7,12 @@ import { formatCurrency } from "../../../shared/utils/formatTime.js";
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function DashboardPage() {
-  const { dashboard, isLoading } = useDashboardStats();
+  const { dashboard, isLoading, refetch } = useDashboardStats();
 
   if (isLoading) return <Loader />;
+  if (!dashboard) return <button className="block mx-auto py-12 text-brand" onClick={() => refetch()}>Could not load dashboard. Try again</button>;
 
-  const maxBids = Math.max(...dashboard.weeklyBids);
+  const maxBids = Math.max(1, ...dashboard.weeklyBids);
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-14">
@@ -55,6 +56,7 @@ export default function DashboardPage() {
         <div className="panel reveal rounded-2xl p-6 min-w-0" style={{ animationDelay: "0.3s" }}>
           <h3 className="text-sm font-bold text-ink-dim uppercase tracking-wide mb-4">My listings</h3>
           <ul className="flex flex-col gap-3 max-h-80 overflow-y-auto">
+            {!dashboard.auctions.length && <li>No listings yet.</li>}
             {dashboard.auctions.map((auction) => (
               <li key={auction.id} className="border-b border-line pb-3 last:border-0 last:pb-0">
                 <Link

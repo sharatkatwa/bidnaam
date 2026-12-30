@@ -20,6 +20,9 @@ const userSchema = new mongoose.Schema(
       minlength: [6, "Password must be at least 6 characters long"],
       select: false,
     },
+    resetHash: { type: String, select: false },
+    resetExpires: { type: Date, select: false },
+    sessionVersion: { type: Number, default: 0 },
     isActive: {
       type: Boolean,
       default: true,

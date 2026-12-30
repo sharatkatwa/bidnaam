@@ -29,7 +29,6 @@ export default function LoginPage() {
         <div className="relative" style={{ perspective: "1400px" }}>
         <div className="paper absolute inset-0 rounded-3xl translate-x-2.5 translate-y-3 -rotate-2 opacity-50" aria-hidden="true" />
         <div
-          ref={tilt.ref}
           onPointerMove={tilt.onPointerMove}
           onPointerLeave={tilt.onPointerLeave}
           style={tilt.style}

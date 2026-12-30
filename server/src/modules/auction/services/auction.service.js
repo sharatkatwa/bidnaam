@@ -78,12 +78,13 @@ export async function deleteAuction(id) {
  */
 export async function processHighestBid(
   auctionId,
-  { amount, bidderId, bidId, timestamp = new Date() }
+  { amount, bidderId, bidId, endTime, timestamp = new Date() }
 ) {
   return await updateHighestBidDAO(auctionId, {
     amount,
     bidderId,
     bidId,
+    endTime,
     timestamp,
   });
 }
@@ -113,7 +114,7 @@ export async function closeAuction(auctionId, winnerId = null) {
     auction: auctionId,
     type: "AUCTION_CLOSED",
     message: hasWinner
-      ? `Auction completed. Winner declared for $${auction.currentHighestBid?.amount}`
+      ? `Auction completed. Winner declared for INR ${auction.currentHighestBid?.amount}`
       : "Auction completed with no bids placed",
     metadata: {
       winner: winner || null,

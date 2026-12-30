@@ -43,8 +43,8 @@ export const register = asyncHandler(async (req, res) => {
 
     const user = await createUser({ email, password });
 
-    const accessToken = signAccessToken({ id: user._id, email: user.email });
-    const refreshToken = signRefreshToken({ id: user._id });
+    const accessToken = signAccessToken({ id: user._id, email: user.email, version: user.sessionVersion });
+    const refreshToken = signRefreshToken({ id: user._id, version: user.sessionVersion });
 
     res.cookie("accessToken", accessToken, {
         ...cookieOptions,
@@ -90,8 +90,8 @@ export const login = asyncHandler(async (req, res) => {
         throw new UnauthorizedError("Invalid email or password");
     }
 
-    const accessToken = signAccessToken({ id: user._id, email: user.email });
-    const refreshToken = signRefreshToken({ id: user._id });
+    const accessToken = signAccessToken({ id: user._id, email: user.email, version: user.sessionVersion });
+    const refreshToken = signRefreshToken({ id: user._id, version: user.sessionVersion });
 
     res.cookie("accessToken", accessToken, {
         ...cookieOptions,
@@ -141,11 +141,11 @@ export const refresh = asyncHandler(async (req, res) => {
     }
 
     const user = await findUserById(decoded.id);
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || (decoded.version ?? 0) !== user.sessionVersion) {
         throw new UnauthorizedError("User not found or inactive");
     }
 
-    const accessToken = signAccessToken({ id: user._id, email: user.email });
+    const accessToken = signAccessToken({ id: user._id, email: user.email, version: user.sessionVersion });
 
     res.cookie("accessToken", accessToken, {
         ...cookieOptions,

@@ -1,9 +1,11 @@
 import { useWatchlist } from "../hooks/useWatchlist.js";
 import AuctionCard from "../../auction-discovery/ui/AuctionCard.jsx";
 import Loader from "../../../shared/components/Loader.jsx";
+import AuctionLoadError from "../../../shared/components/AuctionLoadError.jsx";
 
 export default function WatchlistPage() {
-  const { watched, endingSoon, isLoading } = useWatchlist();
+  const { watched, endingSoon, isLoading, isLoadingError, isPaused, refetch } = useWatchlist();
+  if (isLoadingError || isPaused) return <AuctionLoadError retry={refetch} />;
 
   if (isLoading) return <Loader />;
 

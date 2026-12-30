@@ -1,3 +1,4 @@
+import { env } from "../config/env.js";
 import appRoutes from "../routes/index.js";
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -10,7 +11,7 @@ app.use(express.json({ limit: "5mb" }))
 app.use(express.urlencoded({ extended: true, limit: "5mb" }))
 app.use(cookieParser())
 app.use(cors({
-    origin: "https://bidnaam.vercel.app",
+    origin: [env.CLIENT_URL, "https://bidnaam.vercel.app"],
     credentials: true,
 }))
 

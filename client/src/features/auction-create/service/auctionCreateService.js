@@ -12,6 +12,7 @@ export function createAuction(payload) {
 
   return axiosInstance
     .post("/auctions", formData, {
+      timeout: 60000,
       headers: { "Content-Type": "multipart/form-data" },
     })
     .then((res) => res.data.data.auction);

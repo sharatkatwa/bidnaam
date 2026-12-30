@@ -23,6 +23,7 @@ export const router = createBrowserRouter([
       { index: true, element: <AuctionDiscoveryPage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'register', element: <RegisterPage /> },
+      { path: 'reset-password', element: <ForgotPasswordPage /> },
       { path: 'forgot-password', element: <ForgotPasswordPage /> },
       { path: 'auction/:id', element: <AuctionDetailsPage /> },
       { path: 'auction/:id/spectate', element: <SpectatorPage /> },

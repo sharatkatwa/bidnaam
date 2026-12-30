@@ -67,6 +67,7 @@ const auctionSchema = new mongoose.Schema(
       type: Date,
       required: [true, "End time is required"],
     },
+    views: { type: Number, default: 0 },
     winner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -74,7 +75,7 @@ const auctionSchema = new mongoose.Schema(
     },
     paymentStatus: {
       type: String,
-      enum: ["pending", "successful", "failed", "none"],
+      enum: ["pending", "paid", "successful", "failed", "none"],
       default: "none",
     },
   },

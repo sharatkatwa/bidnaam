@@ -3,6 +3,7 @@ import { store } from "../app/store.js";
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
+  timeout: 15000,
 });
 
 axiosInstance.interceptors.request.use((config) => {

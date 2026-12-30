@@ -83,7 +83,6 @@ export default function LiveAuctionHero() {
         <div className="relative" style={{ perspective: "1400px" }}>
           <div className="panel absolute inset-0 rounded-xl translate-x-1.5 translate-y-2 rotate-1 opacity-40" aria-hidden="true" />
           <div
-            ref={tilt.ref}
             onPointerMove={tilt.onPointerMove}
             onPointerLeave={tilt.onPointerLeave}
             style={tilt.style}
